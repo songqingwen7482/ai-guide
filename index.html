@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>任何 AI 都能用 · 十三幕</title>
+<style>
+  :root{
+    --bg:#08080a;
+    --ink:#ece8e0;
+    --mid:#a5a29b;
+    --dim:#63636c;
+    --line:rgba(255,255,255,.1);
+    --cyan:#6ee7ff;
+    --red:#ff5d3d;
+    --green:#7ee0a8;
+    --serif:"Source Han Serif SC","Noto Serif CJK SC","Songti SC","SimSun",serif;
+    --sans:"Inter","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  ::selection{background:var(--cyan);color:#04121a}
+
+  /* 背景网格 */
+  #grid{
+    position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5;
+    background-image:linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px),
+                     linear-gradient(90deg,rgba(255,255,255,.028) 1px,transparent 1px);
+    background-size:72px 72px;
+    mask-image:radial-gradient(120% 100% at 50% 40%,#000 30%,transparent 90%);
+  }
+
+  /* 舞台 */
+  #stage{position:fixed;inset:0;z-index:1}
+  .slide{
+    position:absolute;inset:0;display:flex;align-items:center;
+    padding:0 clamp(28px,6vw,104px);opacity:0;
+    transform:translateY(24px) scale(.995);
+    transition:opacity .7s cubic-bezier(.22,.7,.2,1),transform .7s cubic-bezier(.22,.7,.2,1);
+    pointer-events:none;
+  }
+  .slide.on{opacity:1;transform:none;pointer-events:auto}
+  .slide.prev{transform:translateY(-24px) scale(.995)}
+  .inner{width:100%;max-width:1180px;margin:0 auto}
+
+  /* 幕头 */
+  .eyebrow{
+    display:flex;align-items:center;gap:14px;font-family:var(--mono);
+    font-size:11.5px;letter-spacing:.2em;color:var(--dim);
+  }
+  .eyebrow b{color:var(--cyan);font-weight:400}
+  .eyebrow s{flex:1;height:1px;background:var(--line);text-decoration:none;max-width:240px}
+
+  h2{
+    font-family:var(--serif);font-weight:600;letter-spacing:-.02em;
+    font-size:clamp(30px,4.4vw,62px);line-height:1.16;margin:.42em 0 0;
+  }
+  h2 em{font-style:normal;color:var(--cyan)}
+  .say{
+    margin-top:.75em;font-size:clamp(15px,1.5vw,19px);line-height:1.95;color:var(--mid);max-width:32em;
+  }
+  .say b{color:var(--ink);font-weight:500}
+
+  /* 通用入场 */
+  .fade{opacity:0;transform:translateY(16px);transition:opacity .8s cubic-bezier(.22,.7,.2,1),transform .8s cubic-bezier(.22,.7,.2,1)}
+  .slide.on .fade{opacity:1;transform:none}
+  .slide.on .fade[data-d="1"]{transition-delay:.09s}
+  .slide.on .fade[data-d="2"]{transition-delay:.18s}
+  .slide.on .fade[data-d="3"]{transition-delay:.27s}
+  .slide.on .fade[data-d="4"]{transition-delay:.36s}
+  .slide.on .fade[data-d="5"]{transition-delay:.45s}
+  .slide.on .fade[data-d="6"]{transition-delay:.54s}
+
+  /* 错 / 对 */
+  .cmp{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:clamp(24px,4vh,44px)}
+  .card{
+    background:#0f0f13;border:1px solid var(--line);padding:clamp(18px,2vw,26px);
+    position:relative;overflow:hidden;display:flex;flex-direction:column;
+  }
+  .card:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px}
+  .card.bad:before{background:var(--red)}
+  .card.good:before{background:var(--green)}
+  .card .tag{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;margin-bottom:14px}
+  .card.bad .tag{color:var(--red)}
+  .card.good .tag{color:var(--green)}
+  .card q{display:block;quotes:none;font-size:clamp(14px,1.25vw,17px);line-height:1.95;color:#d9d5ce}
+  .card.bad q{color:#a49c99}
+  .card .out{margin-top:auto;padding-top:16px;padding-top:13px;border-top:1px dashed rgba(255,255,255,.1);font-size:13.5px;line-height:1.8;color:#8d8a84}
+  .card .out b{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--mid);margin-bottom:5px;font-weight:400}
+
+  /* 粘贴：一行行灌进去 */
+  .paste{margin-top:12px;display:flex;flex-direction:column;gap:7px}
+  .paste i{display:block;height:5px;border-radius:2px;background:rgba(126,224,168,.26);
+    width:0;transition:width .55s cubic-bezier(.22,.7,.2,1)}
+  .slide.on .paste i:nth-child(1){width:94%;transition-delay:.35s}
+  .slide.on .paste i:nth-child(2){width:81%;transition-delay:.5s}
+  .slide.on .paste i:nth-child(3){width:88%;transition-delay:.65s}
+  .slide.on .paste i:nth-child(4){width:63%;transition-delay:.8s}
+  .slide.on .paste i:nth-child(5){width:76%;transition-delay:.95s}
+
+  /* 指哪改哪：划线 / 划掉 */
+  .mk{position:relative;color:#dcd8d1}
+  .mk:after{content:"";position:absolute;left:-1px;right:-1px;bottom:-3px;height:2px;background:var(--green);
+    transform:scaleX(0);transform-origin:left;transition:transform .5s cubic-bezier(.22,.7,.2,1) var(--d,.45s)}
+  .slide.on .mk:after{transform:scaleX(1)}
+  .st{position:relative;color:#7f7b77}
+  .st:after{content:"";position:absolute;left:-2px;right:-2px;top:54%;height:2px;background:var(--red);
+    transform:scaleX(0);transform-origin:left;transition:transform .5s cubic-bezier(.22,.7,.2,1) 1.1s}
+  .slide.on .st:after{transform:scaleX(1)}
+
+  /* 模板条 */
+  .tpl{
+    margin-top:20px;display:flex;align-items:center;gap:16px;
+    border:1px solid rgba(110,231,255,.24);background:rgba(110,231,255,.045);
+    padding:14px 18px;
+  }
+  .tpl .k{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:rgba(110,231,255,.75);white-space:nowrap}
+  .tpl code{flex:1;font-family:var(--sans);font-size:clamp(13px,1.15vw,15.5px);line-height:1.7;color:#d6f3ff}
+  .tpl button{
+    font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:rgba(110,231,255,.9);
+    background:transparent;border:1px solid rgba(110,231,255,.32);padding:6px 11px;cursor:pointer;
+    transition:all .2s ease;white-space:nowrap;
+  }
+  .tpl button:hover{background:rgba(110,231,255,.14);color:#fff}
+  .tpl button.done{background:var(--cyan);border-color:var(--cyan);color:#04121a}
+
+  /* 假引用 */
+  .cite{border:1px solid var(--line);background:#0f0f13;padding:clamp(22px,2.6vw,34px);position:relative;margin-top:clamp(24px,4vh,44px);max-width:820px}
+  .cite p{margin:0;font-family:var(--serif);font-size:clamp(17px,2vw,26px);line-height:1.75;color:#dcd8d1}
+  .cite .src{margin-top:14px;font-family:var(--mono);font-size:12px;color:var(--dim)}
+  .slide.on .stamp{animation:stampIn .46s cubic-bezier(.2,1.5,.4,1) .95s both}
+  @keyframes stampIn{
+    0%{opacity:0;transform:rotate(-11deg) scale(2.1)}
+    60%{opacity:.95;transform:rotate(-11deg) scale(.94)}
+    100%{opacity:.95;transform:rotate(-11deg) scale(1)}
+  }
+  .cite .stamp{
+    position:absolute;right:26px;bottom:24px;font-family:var(--serif);font-weight:600;font-size:clamp(18px,2.2vw,26px);
+    color:var(--red);border:2px solid var(--red);padding:.1em .3em;transform:rotate(-11deg);letter-spacing:.08em;max-width:40%;
+  }
+
+  /* 窗内窗外 */
+  .window{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(20px,3vw,40px);margin-top:clamp(24px,4vh,44px);align-items:stretch}
+  .pane{border:1px solid rgba(110,231,255,.3);background:linear-gradient(180deg,rgba(110,231,255,.07),transparent 75%);padding:clamp(24px,3vw,40px);display:flex;align-items:center}
+  .pane p{margin:0;font-family:var(--serif);font-size:clamp(16px,1.8vw,23px);line-height:1.85}
+  .outside{position:relative;min-height:210px;padding-top:34px}
+  .outside span{
+    position:absolute;font-family:var(--serif);font-size:clamp(13px,1.4vw,18px);
+    color:#a5a29b;filter:blur(2.4px);white-space:nowrap;
+    opacity:0;transform:translateY(8px);
+    transition:opacity .7s ease,transform .7s ease;
+  }
+  .slide.on .outside span{opacity:1;transform:none}
+  .slide.on .outside span:nth-of-type(2){transition-delay:.25s}
+  .slide.on .outside span:nth-of-type(3){transition-delay:.5s}
+  .slide.on .outside span:nth-of-type(4){transition-delay:.75s}
+  .slide.on .outside span:nth-of-type(5){transition-delay:1s}
+  .outside .wlabel{
+    position:absolute;left:0;top:0;font-family:var(--mono);font-size:10px;
+    letter-spacing:.18em;color:#5a5a64;
+  }
+
+  /* 对话 */
+  .chatwin{margin-top:clamp(14px,2.2vh,24px);border:1px solid var(--line);background:rgba(255,255,255,.015);padding:11px 14px 14px}
+  .chatwin .bar{display:flex;justify-content:space-between;font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;color:var(--dim);padding-bottom:9px;border-bottom:1px solid var(--line);margin-bottom:12px}
+  .chat{display:flex;flex-direction:column;gap:9px;max-width:100%}
+  .chat .bubble{align-self:flex-start;max-width:76%}
+  .chat .bubble.me{align-self:flex-end}
+  .bubble{
+    padding:10px 14px;font-size:clamp(12.5px,1.12vw,15px);line-height:1.7;border:1px solid var(--line);
+    background:#0f0f13;color:#cfcbc4;
+  }
+  .bubble.me{background:rgba(110,231,255,.07);border-color:rgba(110,231,255,.26);color:#dcf5ff}
+  .bubble b{display:block;font-family:var(--mono);font-size:9px;letter-spacing:.18em;color:var(--dim);margin-bottom:4px;font-weight:400}
+  /* 动态：气泡出入场 */
+  .bubble{opacity:0;transform:translateY(14px) scale(.985);
+    transition:opacity .45s cubic-bezier(.22,.7,.2,1),transform .45s cubic-bezier(.22,.7,.2,1)}
+  .bubble.show{opacity:1;transform:none}
+  .bubble.typing{display:flex;gap:6px;align-items:center;height:36px;width:66px}
+  .bubble.typing i{display:block;width:6px;height:6px;border-radius:50%;background:#6f7d86;animation:blip 1s infinite}
+  .bubble.typing i:nth-child(2){animation-delay:.15s}
+  .bubble.typing i:nth-child(3){animation-delay:.3s}
+  @keyframes blip{0%,60%,100%{opacity:.28;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+  .tpl.late{opacity:0;transform:translateY(12px);transition:opacity .6s ease,transform .6s ease}
+  .tpl.late.show{opacity:1;transform:none}
+  .bubble.me b{color:rgba(110,231,255,.6)}
+
+  /* 两步 */
+  .steps{display:flex;flex-direction:column;gap:0;margin-top:clamp(20px,3.4vh,38px);max-width:820px}
+  .step{border:1px solid var(--line);background:#0f0f13;padding:clamp(14px,1.6vw,20px) clamp(16px,1.8vw,24px)}
+  .step .n{font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:var(--cyan);margin-bottom:8px}
+  .step p{margin:0;font-size:clamp(13px,1.15vw,15.5px);line-height:1.8;color:#cfcbc4}
+  .step i{font-style:normal;color:var(--cyan)}
+  /* 两步之间：提纲流下去 */
+  .conn{position:relative;display:flex;justify-content:center;align-items:center;padding:16px 0}
+  .conn:before{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(110,231,255,.4);
+    transform:scaleY(0);transform-origin:top;transition:transform .45s cubic-bezier(.22,.7,.2,1) .9s}
+  .slide.on .conn:before{transform:scaleY(1)}
+  .conn b{position:relative;z-index:1;background:var(--bg);padding:4px 14px;border:1px solid rgba(110,231,255,.28);
+    border-radius:2px;font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:var(--cyan);
+    opacity:0;transform:translateY(-4px);transition:opacity .4s ease 1.3s,transform .4s ease 1.3s}
+  .slide.on .conn b{opacity:1;transform:none}
+  .conn:after{content:"";position:absolute;left:50%;bottom:2px;width:0;height:0;transform:translateX(-4px);
+    border-top:8px solid rgba(110,231,255,.5);border-left:4px solid transparent;border-right:4px solid transparent;
+    opacity:0;transition:opacity .3s ease 1.5s}
+  .slide.on .conn:after{opacity:1}
+  .step{border:1px solid var(--line);background:#0f0f13;padding:clamp(18px,2vw,26px)}
+  .step .n{font-family:var(--mono);font-size:11px;letter-spacing:.2em;color:var(--cyan);margin-bottom:12px}
+  .step p{margin:0;font-size:clamp(13px,1.2vw,16px);line-height:1.9;color:#cfcbc4}
+  .step i{font-style:normal;color:var(--cyan)}
+
+  /* 清单 */
+  .list{margin-top:clamp(22px,3.5vh,38px);border-top:1px solid var(--line);max-width:900px}
+  .list div{display:grid;grid-template-columns:104px 1fr;gap:18px;padding:20px 0;border-bottom:1px solid var(--line);align-items:baseline}
+  .list b{font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:var(--cyan);font-weight:400}
+  .list b.warn{color:var(--red)}
+  .list span{font-size:clamp(14px,1.3vw,17px);line-height:1.85;color:#c6c2bb}
+  .list span i{font-style:normal;color:var(--red)}
+
+  /* 三千点 */
+  #dots{display:block;width:100%;height:clamp(180px,26vh,260px);margin-top:clamp(18px,3vh,30px)}
+  .stats{display:flex;gap:clamp(24px,4vw,56px);margin-top:14px;font-family:var(--mono)}
+  .stats div b{display:block;font-size:clamp(20px,2.4vw,32px);font-weight:400;letter-spacing:-.02em}
+  .stats div span{font-size:10px;letter-spacing:.18em;color:var(--dim)}
+  .stats .cy b{color:var(--cyan)}
+
+  /* 结尾 */
+  .end h2{font-size:clamp(32px,5vw,74px);line-height:1.14}
+
+  /* HUD */
+  #hud{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:0 clamp(28px,6vw,104px) 22px}
+  #hud .row{display:flex;align-items:center;gap:16px;font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;color:var(--dim)}
+  #hud .row s{flex:1;height:1px;background:var(--line);text-decoration:none}
+  #dotsbar{display:flex;gap:5px;margin-bottom:12px}
+  #dotsbar i{display:block;width:18px;height:2px;background:rgba(255,255,255,.13);transition:background .3s ease,width .3s ease;cursor:pointer}
+  #dotsbar i.on{background:var(--cyan);width:34px}
+
+  #hint{position:fixed;right:clamp(28px,6vw,104px);top:26px;z-index:20;font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;color:#3c3c45;transition:opacity .6s ease}
+  #hint.off{opacity:0}
+
+  @media (max-width:880px){
+    .cmp,.window,.steps{grid-template-columns:1fr}
+    .window{gap:26px}
+    .outside{min-height:150px}
+  }
+  /* 矮屏 / 窄屏：允许滑动，别把内容裁掉 */
+  .cmp > *, .window > *, .steps > *{min-width:0}
+  #hud{overflow:hidden}
+  .cover-grid{display:grid;grid-template-columns:1.35fr .65fr;gap:clamp(30px,5vw,70px);align-items:center}
+  .toc{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+  .toc li{display:flex;gap:16px;padding:15px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+  .toc b{font-family:var(--serif);font-size:19px;color:var(--cyan);font-weight:600;min-width:1.2em}
+  .toc span{font-size:14.5px;color:#cfcbc4;line-height:1.5}
+  .toc i{display:block;font-style:normal;font-size:12px;color:var(--dim);margin-top:4px}
+  @media (max-width:880px){
+    .cover-grid{grid-template-columns:1fr}
+    .toc{display:none}
+    #dotsbar i{width:11px}
+    #dotsbar i.on{width:20px}
+    #hud .row span:last-child{display:none}
+  }
+  @media (max-height:720px), (max-width:880px){
+    .slide{align-items:flex-start;overflow-y:auto;padding-top:clamp(28px,6vh,64px);padding-bottom:96px}
+  }
+</style>
+</head>
+<body>
+<div id="grid"></div>
+<div id="hint">← → 翻页</div>
+
+<div id="stage">
+
+  <!-- 0 封面 -->
+  <section class="slide on">
+    <div class="inner cover-grid">
+      <div>
+        <h2 class="fade" style="font-size:clamp(40px,6.4vw,96px);line-height:1.02">怎么让 AI<br>真的帮你干活</h2>
+        <p class="say fade" data-d="1" style="margin-top:1.1em;font-size:clamp(15px,1.6vw,19px)">十三幕。给完全没用过的人，每一幕一个动作、一组对照、一句能直接抄走的话。</p>
+        <p class="say fade" data-d="2" style="color:#7d7d86;margin-top:.6em">不挑产品：ChatGPT / Claude / DeepSeek / 豆包 / Kimi / 通义——换工具不换方法。</p>
+      </div>
+      <ol class="toc fade" data-d="3">
+        <li><b>一</b><span>先认识它<i>它是什么，会编什么，看不见什么</i></span></li>
+        <li><b>二</b><span>四个动作<i>谁看 · 要什么 · 有什么 · 别动什么</i></span></li>
+        <li><b>三</b><span>四个习惯<i>先问 · 分两步 · 要依据 · 指哪改哪</i></span></li>
+        <li><b>四</b><span>红线<i>数字与引用 · 隐私</i></span></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 01 -->
+  <section class="slide">
+    <div class="inner">
+      <div class="eyebrow fade"><b>01</b><span>先认识它</span><s></s></div>
+      <h2 class="fade" data-d="1">它不是搜索框，<em>是接活儿的实习生</em></h2>
+      <p class="say fade" data-d="2">你给的信息量，决定它干活的水平。<b>给十个字，它就交十个字的活。</b></p>
+      <div class="cmp">
+        <div class="card bad fade" data-d="3">
+          <div class="tag">✕ 十个字</div>
+          <q>帮我润色一下这段文字</q>
+          <div class="out"><b>它只能这样</b>把每句改得更顺、更客气、更长。至于润成什么样，它自己编一个标准。</div>
+        </div>
+        <div class="card good fade" data-d="4">
+          <div class="tag">✓ 六十个字</div>
+          <q>这段是<span class="mk" style="--d:.6s">写给我导师的邮件</span>，<span class="mk" style="--d:.9s">语气要克制、别太热情</span>。原文在下面，只调语序和语气，<span class="mk" style="--d:1.2s">专业词别动</span>，<span class="mk" style="--d:1.5s">不超过 200 字</span>。</q>
+          <div class="out"><b>它能这样</b>读者、语气、边界、长度都知道了，改出来的你能直接用。</div>
+        </div>
+      </div>
+      <div class="tpl fade" data-d="5">
+        <span class="k">可以直接抄</span>
+        <code>这段是写给【谁】看的，要【什么语气】。原文在下面：【粘贴】。不许改【什么】，控制在【多少字】。</code>
+        <button data-copy>复制</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 -->
+  <section class="slide">
+    <div class="inner">
+      <div class="eyebrow fade"><b>02</b><span>先认识它</span><s></s></div>
+      <h2 class="fade" data-d="1">它会很自信地编</h2>
+      <p class="say fade" data-d="2">编造时的语气，<b>和说真话时一模一样</b>。期刊名、年份、页码一应俱全。</p>
+      <div class="cite fade" data-d="3">
+        <p>「研究发现，结构化提示词能让输出质量提升 3.2 倍。」</p>
+        <div class="src">—— 《人工智能应用研究》2025 年第 2 期，第 47 页</div>
+        <div class="stamp">查无此文</div>
+      </div>
+      <p class="say fade" data-d="4">它不是在骗你，它是在猜<b>下一个最像的词</b>——而「像」和「真」是两件事。</p>
+    </div>
+  </section>
+
+  <!-- 03 -->
+  <section class="slide">
+    <div class="inner">
+      <div class="eyebrow fade"><b>03</b><span>先认识它</span><s></s></div>
+      <h2 class="fade" data-d="1">它看不见<em>你的上下文</em></h2>
+      <p class="say fade" data-d="2">你没粘贴进去的，它一律不知道。<b>包括你昨天跟它说过的。</b></p>
+      <div class="window">
+        <div class="pane fade" data-d="3">
+          <p>帮我润色一下这段文字<br><span style="color:#5f5f68;font-size:.8em">—— 你只给了它窗内的这一块</span></p>
+        </div>
+        <div class="outside fade" data-d="4">
+          <div class="wlabel">窗外 · 它不知道的</div>
+          <span style="left:0;top:22px">上次否掉的方案</span>
+          <span style="left:32%;top:74px">你老板讨厌的词</span>
+          <span style="left:4%;top:130px">你想删的那几句</span>
+          <span style="left:40%;top:186px">你平时的语气</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 -->
+  <section class="slide">
+    <div class="inner">
+      <div class="eyebrow fade"><b>04</b><span>四个动作</span><s></s></div>
+      <h2 class="fade" data-d="1">动作一：<em>说清谁看</em></h2>
+      <p class="say fade" data-d="2">同一段话，给谁看，决定它该怎么写。你不说，它只能猜一个「中性」的。</p>
+      <div class="cmp">
+        <div class="card bad fade" data-d="3">
+          <div class="tag">✕</div>
+          <q>帮我写一封请假邮件</q>
+          <div class="out"><b>它给你</b>四平八稳、谁都能用的模板信，读完还得自己改半天。</div>
+        </div>
+        <div class="card good fade" data-d="4">
+          <div class="tag">✓</div>
+          <q>帮我写一封请假邮件，<span class="mk" style="--d:.55s">收件人是导师</span>，第一封，<span class="mk" style="--d:.85s">语气客气但不卑微</span>，理由说<span class="mk" style="--d:1.15s">「家里有事」，不要细讲</span>。</q>
+          <div class="out"><b>它给你</b>一封能直接发出去的。</div>
+        </div>
+      </div>
+      <div class="tpl fade" data-d="5">
+        <span class="k">可以直接抄</span>
+        <code>这件事的读者是【谁】，他们关心的是【什么】，语气要【…】。</code>
+        <button data-copy>复制</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 -->
+  <section class="slide">
+    <div class="inner">
+      <div class="eyebrow fade"><b>05</b><span>四个动作</span><s></s></div>
+      <h2 class="fade" data-d="1">动作二：<em>说清要什么</em></h2>
+      <p class="say fade" data-d="2">形式、长度、结构——<b>三个都要说</b>。「总结一下」可以是一句话，也可以是一页纸。</p>
+      <div class="cmp">
+        <div class="card bad fade" data-d="3">
+          <div class="tag">✕</div>
+          <q>帮我总结一下这篇文章</q>
+          <div class="out"><b>它给你</b>八条要点，每条两行，结尾加一句客套。</div>
+        </div>
+        <div class="card good fade" data-d="4">
+          <div class="tag">✓</div>
+          <q>压成<span class="mk" style="--d:.55s">三句话</span>，每句<span class="mk" style="--d:.85s">不超过 30 字</span>，<span class="mk" style="--d:1.15s">按重要性排序</span>，<span class="mk" style="--d:1.45s">不要客套</span>。</q>
+          <div class="out"><b>它给你</b>恰好三行，能直接贴进汇报里。</div>
+        </div>
+      </div>
+      <div class="tpl fade" data-d="5">
+        <span class="k">可以直接抄</span>
+        <code>给我【几个】版本，每个【多少字】，用【列表／段落／表格】，不要客套话。</code>
+        <button data-copy>复制</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 -->
+  <section class="slide">
+    <div class="inner">
+      <div class="eyebrow fade"><b>06</b><span>四个动作</span><s></s></div>
+      <h2 class="fade" data-d="1">动作三：<em>给它材料</em></h2>
+      <p class="say fade" data-d="2">不要描述材料，<b>直接把材料贴进来</b>。这是效果差别最大的一步。</p>
+      <div class="cmp">
+        <div class="card bad fade" data-d="3">
+          <div class="tag">✕ 描述</div>
+          <q>我写了一篇关于校园咖啡店的调研，帮我改改。</q>
+          <div class="out"><b>它只能</b>凭空给你一段「像调研报告」的文字，跟你写的那篇没关系。</div>
+        </div>
+        <div class="card good fade" data-d="4">
+          <div class="tag">✓ 粘贴</div>
+          <q>下面是我的调研原文，帮我改改。</q>
+          <div class="paste"><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="out"><b>它就能</b>在你自己的文字上改，保留你的数据和例子。</div>
+        </div>
+      </div>
+      <div class="tpl fade" data-d="5">
+        <span class="k">可以直接抄</span>
+        <code>原文在下面，在我的原文上改，不要重写：【粘贴】</code>
+        <button data-copy>复制</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 07 -->
+  <section class="slide">
+    <div class="inner">
+      <div class="eyebrow fade"><b>07</b><span>四个动作</span><s></s></div>
+      <h2 class="fade" data-d="1">动作四：<em>说清别动什么</em></h2>
+      <p class="say fade" data-d="2">不说边界，它会顺手把你的东西改掉。<b>它默认「越多改越好」。</b></p>
+      <div class="cmp">
+        <div class="card bad fade" data-d="3">
+          <div class="tag">✕</div>
+          <q>帮我改得更专业一点</q>
+          <div class="out"><b>它给你</b>一堆「综合来看」「具有重要意义」，你的例子被删了。</div>
+        </div>
+        <div class="card good fade" data-d="4">
+          <div class="tag">✓</div>
+          <q><span class="mk" style="--d:.55s">只改语气</span>，<span class="mk" style="--d:.85s">数据和例子一个字不许动</span>，<span class="mk" style="--d:1.15s">专业术语保留</span>，<span class="mk" style="--d:1.45s">句子别拉长</span>。</q>
+          <div class="out"><b>它给你</b>换了语气的原文，内容还是你的。</div>
+        </div>
+      </div>
+      <div class="tpl fade" data-d="5">
+        <span class="k">可以直接抄</span>
+        <code>不许改：意思、数据、例子、专业术语。只改：【语序／语气／错别字／长度】。</code>
+        <button data-copy>复制</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 08 -->
+  <section class="slide">
+    <div class="inner">
+      <div class="eyebrow fade"><b>08</b><span>四个习惯</span><s></s></div>
+      <h2 class="fade" data-d="1">习惯一：<em>先让它问</em></h2>
+      <p class="say fade" data-d="2">它默认会自己补全缺失的信息，补出来的往往是错的。<b>让它问，就是把这些错误挡在前面。</b></p>
+      <div class="chatwin">
+        <div class="bar"><span>对话 · 第一次</span><span>← 它先问，不是先写</span></div>
+      <div class="chat" id="chat1">
+        <div class="bubble me"><b>你</b><span class="txt">帮我改一下这段，另外：有不清楚的地方先问我，不要自己假设。</span></div>
+        <div class="bubble typing"><i></i><i></i><i></i></div>
+        <div class="bubble"><b>它</b><span class="txt">给你三个问题：这段是给谁看的？需要保留原来的结构吗？大概要多长？</span></div>
+        <div class="bubble me"><b>你</b><span class="txt">给导师，保留结构，200 字以内。</span></div>
+        <div class="bubble typing"><i></i><i></i><i></i></div>
+        <div class="bubble"><b>它</b><span class="txt">（这回改出来的，是对的。）</span></div>
+      </div>
+      </div>
+      <div class="tpl late">
+        <span class="k">放在任何提问最后</span>
+        <code>有不清楚的地方先问我，不要自己假设。问完再动手。</code>
+        <button data-copy>复制</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 09 -->
+  <section class="slide">
+    <div class="inner">
+      <div class="eyebrow fade"><b>09</b><span>四个习惯</span><s></s></div>
+      <h2 class="fade" data-d="1">习惯二：<em>分两步走</em></h2>
+      <p class="say fade" data-d="2">一步到位最容易返工：写得越长，方向错了越难改。<b>先花一分钟对方向，再花十分钟写内容。</b></p>
+      <div class="steps">
+        <div class="step fade" data-d="3">
+          <div class="n">STEP 1 · 先要提纲</div>
+          <p>「先给我一个提纲，<i>五条以内</i>，每条约十个字。先不要写正文。」</p>
+        </div>
+        <div class="conn fade"><b>你改完的提纲</b></div>
+        <div class="step fade" data-d="4">
+          <div class="n">STEP 2 · 再展开</div>
+          <p>「按这个提纲展开，<i>每条 100 字左右</i>，用我原文里的例子。」</p>
+        </div>
+      </div>
+      <p class="say fade" data-d="5" style="margin-top:16px">中间那一步别省：<b>删一条、加一条、换顺序</b>——这时候改成本最低。</p>
+    </div>
+  </section>
+
+  <!-- 10 -->
+  <section class="slide">
+    <div class="inner">
+      <div class="eyebrow fade"><b>10</b><span>四个习惯</span><s></s></div>
+      <h2 class="fade" data-d="1">习惯三：<em>要依据</em></h2>
+      <p class="say fade" data-d="2">点不开的来源，就当它没说过。</p>
+      <div class="cmp">
+        <div class="card bad fade" data-d="3">
+          <div class="tag">✕</div>
+          <q>这个说法有依据吗？</q>
+          <div class="out"><b>它给你</b>「根据相关研究……」——没有出处，等于没有。</div>
+        </div>
+        <div class="card good fade" data-d="4">
+          <div class="tag">✓</div>
+          <q>这项结论的依据是什么？给我能点开的链接，或者具体是哪本书的哪一页。找不到就说找不到。</q>
+          <div class="out"><b>它给你</b>要么一个能验证的出处，要么老实承认不确定。</div>
+        </div>
+      </div>
+      <div class="tpl fade" data-d="5">
+        <span class="k">可以直接抄</span>
+        <code>把你不确定的地方标出来，写「这里我不确定」。不要用模糊说法糊过去。</code>
+        <button data-copy>复制</button>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- 11 不满意怎么改 -->
+  <section class="slide">
+    <div class="inner">
+      <div class="eyebrow fade"><b>11</b><span>四个习惯</span><s></s></div>
+      <h2 class="fade" data-d="1">不满意怎么办：<em>指哪改哪</em></h2>
+      <p class="say fade" data-d="2">「再改改」是最没用的一句话——它不知道你不满意哪一句，只能<b>重写一遍</b>，越改越远。</p>
+      <div class="cmp">
+        <div class="card bad fade" data-d="3">
+          <div class="tag">✕</div>
+          <q>还是不太行，再改改</q>
+          <div class="out"><b>它只能</b>整段重写一遍，你满意的那些地方也一起被改掉了。</div>
+        </div>
+        <div class="card good fade" data-d="4">
+          <div class="tag">✓</div>
+          <q>第二段<span class="mk">太长</span>，拆成两句；<span class="st">「具有重要意义」删掉</span>；结尾加一句具体建议。其他地方不要动。</q>
+          <div class="out"><b>它就能</b>只动你指的两处，其余原样保留。</div>
+        </div>
+      </div>
+      <div class="tpl fade" data-d="5">
+        <span class="k">可以直接抄</span>
+        <code>第【几】段的【哪里不对】，改成【什么样】，其他地方不要动。</code>
+        <button data-copy>复制</button>
+      </div>
+      <p class="say fade" data-d="6" style="margin-top:16px;color:#8b8b93">一次只说一到两处。说太多，它又会重写整段。</p>
+    </div>
+  </section>
+
+  <!-- 12 红线一 -->
+  <section class="slide">
+    <div class="inner">
+      <div class="eyebrow fade"><b>12</b><span>红线</span><s></s></div>
+      <h2 class="fade" data-d="1">数字、法条、引用，<em>它编得最像</em></h2>
+      <p class="say fade" data-d="2">它们的格式极其规整，模型很容易生成「格式正确、内容虚构」的句子——而它们恰好最需要准确。</p>
+      <div class="list">
+        <div class="fade" data-d="3"><b>数字</b><span>比例、金额、年份、排名——<i>全部自己查一遍</i>。它给的数经常差一位或者张冠李戴。</span></div>
+        <div class="fade" data-d="4"><b>法条</b><span>第几条、什么规定——<i>去官方原文核对</i>。它会把不同法律的内容混在一起。</span></div>
+        <div class="fade" data-d="5"><b>引用</b><span>作者、期刊、页码——<i>能点开才算数</i>。这是最容易「查无此文」的一类。</span></div>
+      </div>
+      <p class="say fade" data-d="6" style="margin-top:20px">这三样东西，你花五分钟核一遍，就能避免一次很难看的出错。</p>
+    </div>
+  </section>
+
+  <!-- 12 -->
+  <section class="slide">
+    <div class="inner">
+      <div class="eyebrow fade"><b>13</b><span>红线</span><s></s></div>
+      <h2 class="fade" data-d="1">隐私不进去</h2>
+      <p class="say fade" data-d="2">判断标准很简单：<b>这段话如果贴在公告栏上，你会不会难受。</b></p>
+      <div class="list">
+        <div class="fade" data-d="3"><b class="warn">别粘</b><span>身份证号、住址、电话、银行卡、密码。</span></div>
+        <div class="fade" data-d="4"><b class="warn">别粘</b><span>别人的聊天记录、照片、体检报告——<i>你没有替别人同意的权利</i>。</span></div>
+        <div class="fade" data-d="5"><b class="warn">别粘</b><span>公司内部文件、未公开的数据、合同原文。</span></div>
+        <div class="fade" data-d="6"><b>要改</b><span>确实要它处理，<i>先换成假名和假数字</i>，结构留住就行。</span></div>
+      </div>
+      <p class="say fade" data-d="6" style="margin-top:20px">粘贴之前停一秒：<b>这段东西如果发在群里，我会不会后悔。</b></p>
+    </div>
+  </section>
+
+  <!-- 13 收尾 -->
+  <section class="slide end">
+    <div class="inner">
+      <div class="eyebrow fade"><b>END</b><span>记住一句就够</span><s></s></div>
+      <h2 class="fade" data-d="1" style="margin-top:.4em">你说清楚多少，<br>它就能<em>帮你多少</em>。</h2>
+      <p class="say fade" data-d="2" style="margin-top:1.2em">十三幕里，四个动作（谁看 / 要什么 / 有什么 / 别动什么）+ 四个习惯（先让它问 / 分两步 / 要依据 / 指哪改哪）——剩下的都是细节。</p>
+    </div>
+  </section>
+
+</div>
+
+<div id="hud">
+  <div id="dotsbar"></div>
+  <div class="row"><span id="num">01</span><span id="chap">封面</span><s></s><span>十三幕</span></div>
+</div>
+
+<script>
+(function(){
+  const slides = [...document.querySelectorAll(".slide")];
+  const dotsbar = document.getElementById("dotsbar");
+  const num = document.getElementById("num");
+  const chap = document.getElementById("chap");
+  const hint = document.getElementById("hint");
+  let i = 0;
+
+  const CH = ["封面","先认识它","先认识它","先认识它","四个动作","四个动作","四个动作","四个动作","四个习惯","四个习惯","四个习惯","四个习惯","红线","红线","收尾"];
+
+  slides.forEach(function(_, k){
+    const d = document.createElement("i");
+    d.addEventListener("click", function(){ go(k); });
+    dotsbar.appendChild(d);
+  });
+  const dots = [...dotsbar.children];
+
+  // 幕 08 对话时间线
+  function playChat(sl){
+    const bubbles = [...sl.querySelectorAll(".bubble")];
+    const tpl = sl.querySelector(".tpl.late");
+    bubbles.forEach(function(b){ b.classList.remove("show"); b.style.removeProperty("visibility"); });
+    if (tpl) tpl.classList.remove("show");
+
+    // 打字：把第一句逐字打出来
+    const first = bubbles[0] ? bubbles[0].querySelector(".txt") : null;
+    const full = first ? first.textContent : "";
+    if (first) first.textContent = "";
+
+    const step = [
+      { at: 120,  fn: function(){ bubbles[0].classList.add("show"); if (first) typeInto(first, full, 34); } },
+      { at: 1500, fn: function(){ bubbles[1].classList.add("show"); } },  // 正在输入
+      { at: 2600, fn: function(){ bubbles[1].classList.remove("show"); bubbles[2].classList.add("show"); } },
+      { at: 3800, fn: function(){ bubbles[3].classList.add("show"); } },
+      { at: 4400, fn: function(){ bubbles[4].classList.add("show"); } },
+      { at: 5400, fn: function(){ bubbles[4].classList.remove("show"); bubbles[5].classList.add("show"); } },
+      { at: 6100, fn: function(){ if (tpl) tpl.classList.add("show"); } }
+    ];
+    const timers = step.map(function(st){ return setTimeout(st.fn, st.at); });
+    return function(){
+      timers.forEach(clearTimeout);
+      bubbles.forEach(function(b){ b.classList.remove("show"); });
+      if (first) first.textContent = full;
+      if (tpl) tpl.classList.remove("show");
+    };
+  }
+  function typeInto(el, text, speed){
+    let i = 0;
+    (function tick(){
+      el.textContent = text.slice(0, ++i);
+      if (i < text.length) setTimeout(tick, speed);
+    })();
+  }
+  let stopTL = null;
+
+  function go(n){
+    n = Math.max(0, Math.min(slides.length - 1, n));
+    if (n === i) return;
+    if (stopTL) { stopTL(); stopTL = null; }
+    slides[i].classList.remove("on");
+    slides[i].classList.toggle("prev", n > i);
+    i = n;
+    const chat = slides[i].querySelector("#chat1");
+    if (chat) stopTL = playChat(slides[i]);
+    slides[i].classList.remove("prev");
+    slides[i].classList.add("on");
+    dots.forEach(function(d, k){ d.classList.toggle("on", k === i); });
+    num.textContent = String(i + 1).padStart(2, "0");
+    chap.textContent = CH[i] || "";
+    if (i > 0) hint.classList.add("off");
+  }
+  dots[0].classList.add("on");
+
+  // ?p=N 直达（N 从 1 开始）
+  (function(){
+    const m = location.search.match(/[?&]p=(\d+)/);
+    if (!m) return;
+    const target = Math.max(1, Math.min(slides.length, parseInt(m[1], 10))) - 1;
+    if (target > 0) {
+      slides[0].classList.remove("on");
+      i = target;
+      slides[i].classList.add("on");
+      dots.forEach(function(d, k){ d.classList.toggle("on", k === i); });
+      num.textContent = String(i + 1).padStart(2, "0");
+      chap.textContent = CH[i] || "";
+      hint.classList.add("off");
+      const chat = slides[i].querySelector("#chat1");
+      if (chat) stopTL = playChat(slides[i]);
+    }
+  })();
+
+  addEventListener("keydown", function(e){
+    if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === " " || e.key === "PageDown") { e.preventDefault(); go(i + 1); }
+    if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") { e.preventDefault(); go(i - 1); }
+    if (e.key === "Home") go(0);
+    if (e.key === "End") go(slides.length - 1);
+  });
+
+  // 触摸
+  let sx = 0;
+  addEventListener("touchstart", function(e){ sx = e.touches[0].clientX; }, {passive:true});
+  addEventListener("touchend", function(e){
+    const dx = e.changedTouches[0].clientX - sx;
+    if (Math.abs(dx) > 46) go(i + (dx < 0 ? 1 : -1));
+  }, {passive:true});
+
+  // 复制
+  document.querySelectorAll("[data-copy]").forEach(function(btn){
+    btn.addEventListener("click", function(e){
+      e.stopPropagation();
+      const text = btn.parentElement.querySelector("code").textContent;
+      const done = function(){
+        btn.textContent = "已复制"; btn.classList.add("done");
+        setTimeout(function(){ btn.textContent = "复制"; btn.classList.remove("done"); }, 1500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(function(){ fb(text, done); });
+      } else fb(text, done);
+    });
+  });
+  function fb(text, done){
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } catch(err){}
+    document.body.removeChild(ta); done();
+  }
+})();
+</script>
+</body>
+</html>

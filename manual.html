@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>任何 AI 都能用 · 十三节</title>
+<style>
+  :root{
+    --bg:#0a0a0c;
+    --card:#101014;
+    --ink:#eae6de;
+    --mid:#a5a29b;
+    --dim:#6c6c74;
+    --line:rgba(255,255,255,.09);
+    --cyan:#6ee7ff;
+    --red:#ff5d3d;
+    --green:#7ee0a8;
+    --serif:"Source Han Serif SC","Noto Serif CJK SC","Songti SC","SimSun",serif;
+    --sans:"Inter","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:40px}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  ::selection{background:var(--cyan);color:#04121a}
+  a{color:inherit}
+
+  /* 进度 */
+  #prog{position:fixed;left:0;top:0;height:2px;background:linear-gradient(90deg,var(--cyan),#a78bfa);width:0;z-index:80;transition:width .08s linear}
+
+  /* 目录 */
+  #nav{
+    position:fixed;left:0;top:0;bottom:0;width:250px;padding:38px 26px;
+    border-right:1px solid var(--line);z-index:60;background:rgba(10,10,12,.92);
+    backdrop-filter:blur(8px);overflow:auto;
+  }
+  #nav .brand{font-family:var(--serif);font-size:17px;font-weight:600;letter-spacing:.02em;line-height:1.4}
+  #nav .brand s{display:block;width:26px;height:1px;background:var(--cyan);margin:12px 0 18px;text-decoration:none}
+  #nav ol{list-style:none;margin:0;padding:0}
+  #nav li{margin:0}
+  #nav a{
+    display:flex;gap:10px;align-items:baseline;text-decoration:none;
+    padding:7px 0;font-size:12.5px;color:var(--dim);border-left:1px solid transparent;
+    padding-left:0;transition:color .25s ease,border-color .25s ease,padding-left .25s ease;
+  }
+  #nav a b{font-family:var(--mono);font-size:10.5px;opacity:.75;min-width:16px}
+  #nav a:hover{color:var(--mid)}
+  #nav a.on{color:var(--ink);padding-left:12px;border-color:var(--cyan)}
+  #nav .ch{margin:18px 0 6px;font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:#3f3f48}
+  #nav .ch:first-of-type{margin-top:0}
+
+  main{margin-left:250px}
+  section{
+    max-width:900px;padding:clamp(56px,9vh,110px) clamp(30px,5vw,72px);
+    border-bottom:1px solid var(--line);
+  }
+  .head{display:flex;align-items:center;gap:14px;font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--dim)}
+  .head b{color:var(--cyan);font-weight:400}
+  .head s{flex:1;height:1px;background:var(--line);text-decoration:none}
+  h2{
+    font-family:var(--serif);font-weight:600;letter-spacing:-.015em;
+    font-size:clamp(28px,3.6vw,46px);line-height:1.22;margin:.55em 0 .5em;
+  }
+  .principle{
+    font-family:var(--serif);font-size:clamp(18px,2.1vw,26px);line-height:1.7;color:#cfcbc4;
+    margin:0 0 8px;max-width:30em;
+  }
+  .principle em{font-style:normal;color:var(--cyan)}
+  .note{font-size:14.5px;line-height:1.9;color:var(--mid);max-width:34em;margin:18px 0 0}
+  .note b{color:var(--ink);font-weight:500}
+
+  /* 错 / 对 */
+  .cmp{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);margin:38px 0 0;border:1px solid var(--line)}
+  .cmp > div{background:var(--card);padding:22px 24px}
+  .cmp .tag{
+    display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10.5px;
+    letter-spacing:.18em;margin-bottom:14px;
+  }
+  .cmp .bad .tag{color:var(--red)}
+  .cmp .good .tag{color:var(--green)}
+  .cmp q{
+    display:block;quotes:none;font-size:15.5px;line-height:1.95;color:#d8d4cd;
+    font-family:var(--sans);
+  }
+  .cmp .bad q{color:#a89f9c}
+  .cmp .out{
+    margin-top:16px;padding-top:14px;border-top:1px dashed rgba(255,255,255,.1);
+    font-size:13px;line-height:1.85;color:var(--dim);
+  }
+  .cmp .out b{color:var(--mid);font-weight:500;font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;display:block;margin-bottom:6px}
+
+  /* 模板 */
+  .tpl{
+    margin-top:26px;border:1px solid rgba(110,231,255,.26);background:rgba(110,231,255,.045);
+    padding:18px 20px;position:relative;
+  }
+  .tpl .t{
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;color:rgba(110,231,255,.8);
+    margin-bottom:12px;
+  }
+  .tpl code{
+    display:block;font-family:var(--sans);font-size:15px;line-height:1.9;color:#dcf6ff;
+    white-space:pre-wrap;word-break:break-word;
+  }
+  .tpl button{
+    position:absolute;right:14px;top:12px;font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;
+    color:rgba(110,231,255,.85);background:transparent;border:1px solid rgba(110,231,255,.3);
+    padding:5px 10px;cursor:pointer;transition:all .2s ease;
+  }
+  .tpl button:hover{background:rgba(110,231,255,.12);color:#fff}
+  .tpl button.done{color:#04121a;background:var(--cyan);border-color:var(--cyan)}
+
+  /* 假引用卡 */
+  .cite{
+    margin:34px 0 0;border:1px solid var(--line);background:var(--card);
+    padding:30px 32px;position:relative;overflow:hidden;
+  }
+  .cite p{margin:0;font-family:var(--serif);font-size:clamp(17px,2vw,24px);line-height:1.8;color:#d8d4cd}
+  .cite .src{margin-top:16px;font-family:var(--mono);font-size:12px;letter-spacing:.05em;color:var(--dim)}
+  .cite .stamp{
+    position:absolute;right:22px;top:22px;font-family:var(--serif);font-weight:600;
+    font-size:26px;color:var(--red);border:2px solid var(--red);padding:4px 12px;
+    transform:rotate(-11deg);opacity:.9;letter-spacing:.08em;
+  }
+
+  /* 清单 */
+  .list{margin:30px 0 0;border-top:1px solid var(--line)}
+  .list div{display:grid;grid-template-columns:110px 1fr;gap:20px;padding:15px 0;border-bottom:1px solid var(--line);align-items:baseline}
+  .list b{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;color:var(--cyan);font-weight:400}
+  .list span{font-size:15px;line-height:1.85;color:#c8c4bd}
+  .list span i{font-style:normal;color:var(--red)}
+
+  /* 两步对话 */
+  .steps{margin:32px 0 0;display:grid;gap:1px;background:var(--line);border:1px solid var(--line)}
+  .steps > div{background:var(--card);padding:20px 24px;display:grid;grid-template-columns:74px 1fr;gap:18px}
+  .steps b{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;color:var(--dim);padding-top:3px}
+  .steps p{margin:0;font-size:15px;line-height:1.9;color:#d3cfc8}
+  .steps p em{font-style:normal;color:var(--cyan)}
+
+  /* 头部 */
+  #top{padding:clamp(70px,12vh,130px) clamp(30px,5vw,72px) clamp(50px,8vh,90px);border-bottom:1px solid var(--line)}
+  #top h1{
+    font-family:var(--serif);font-weight:600;letter-spacing:-.025em;
+    font-size:clamp(38px,6vw,78px);line-height:1.06;margin:0;
+  }
+  #top .sub{margin-top:22px;font-size:clamp(14px,1.5vw,17px);line-height:1.9;color:var(--mid);max-width:30em}
+  #top .meta{margin-top:36px;display:flex;gap:26px;font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;color:#46464f}
+  #end{padding:clamp(60px,10vh,120px) clamp(30px,5vw,72px)}
+  #end .last{font-family:var(--serif);font-size:clamp(22px,3vw,34px);line-height:1.7;color:#cfcbc4;max-width:22em}
+  #end .last em{font-style:normal;color:var(--cyan)}
+
+  @media (max-width:980px){
+    #nav{display:none}
+    main{margin-left:0}
+    .cmp{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div id="prog"></div>
+
+<nav id="nav">
+  <div class="brand">任何 AI 都能用<s></s></div>
+  <ol>
+    <li class="ch">第一章 · 先认识它</li>
+    <li><a href="#s1"><b>01</b>它不是搜索框，是接活儿的实习生</a></li>
+    <li><a href="#s2"><b>02</b>它会很自信地编</a></li>
+    <li><a href="#s3"><b>03</b>它不记得你没说的事</a></li>
+    <li class="ch">第二章 · 四个动作</li>
+    <li><a href="#s4"><b>04</b>动作一：说清谁看</a></li>
+    <li><a href="#s5"><b>05</b>动作二：说清要什么</a></li>
+    <li><a href="#s6"><b>06</b>动作三：给它材料</a></li>
+    <li><a href="#s7"><b>07</b>动作四：说清别动什么</a></li>
+    <li class="ch">第三章 · 四个习惯</li>
+    <li><a href="#s8"><b>08</b>习惯一：先让它问</a></li>
+    <li><a href="#s9"><b>09</b>习惯二：分两步走</a></li>
+    <li><a href="#s10"><b>10</b>习惯三：要依据</a></li>
+    <li><a href="#s11"><b>11</b>不满意怎么办：指哪改哪</a></li>
+    <li class="ch">第四章 · 红线</li>
+    <li><a href="#s12"><b>12</b>红线一：数字、法条、引用</a></li>
+    <li><a href="#s13"><b>13</b>红线二：隐私不进去</a></li>
+  </ol>
+</nav>
+
+<main>
+  <div id="top">
+    <h1>怎么让 AI<br>真的帮你干活</h1>
+    <div class="sub">给完全没用过的人。十三节，每节一个动作、一组对照、一句能直接抄走的话。看完任意一节就能用上。</div>
+    <div class="sub" style="margin-top:16px;color:#7d7d86;font-size:14.5px">不挑产品：ChatGPT、Claude、DeepSeek、豆包、Kimi、通义——换工具不换方法。</div>
+    <div class="meta"><span>十三节</span><span>约 20 分钟读完</span><span>不需要任何基础</span><span>不挑工具</span></div>
+  </div>
+
+  <!-- 01 -->
+  <section id="s1">
+    <div class="head"><b>01</b><span>第一章 · 先认识它</span><s></s></div>
+    <h2>它不是搜索框，<br>是接活儿的实习生</h2>
+    <p class="principle">你给的信息量，<em>决定它干活的水平</em>。</p>
+    <p class="note">搜索框里你给三个字，它给你一堆链接，责任在你。但现在你把活交给它了——它只能照你给的信息去干。给十个字，它就交十个字的活。</p>
+    <p class="note" style="color:#8b8b93">顺带一句：不同产品之间的差别，远没有「你怎么问」的差别大。今天用哪个都行，方法是同一套。</p>
+
+    <div class="cmp">
+      <div class="bad">
+        <div class="tag">✕ 十个字</div>
+        <q>帮我润色一下这段文字</q>
+        <div class="out"><b>它只能这样</b>把每句话改得更顺、更客气、更长。至于"润"成什么样，它自己编一个标准。</div>
+      </div>
+      <div class="good">
+        <div class="tag">✓ 六十个字</div>
+        <q>这段是写给我导师的邮件，语气要克制、别太热情。原文在下面，只调语序和语气，专业词别动，别超过 200 字。</q>
+        <div class="out"><b>它能这样</b>读者、语气、边界、长度都知道了，改出来的东西你能直接用。</div>
+      </div>
+    </div>
+
+    <div class="tpl">
+      <div class="t">可以直接抄</div>
+      <code>这段是写给【谁】看的，要【什么语气】。原文在下面：
+【粘贴原文】
+不许改【什么】，控制在【多少字】。</code>
+      <button data-copy>复制</button>
+    </div>
+  </section>
+
+  <!-- 02 -->
+  <section id="s2">
+    <div class="head"><b>02</b><span>第一章 · 先认识它</span><s></s></div>
+    <h2>它会很自信地编</h2>
+    <p class="principle">编造时的语气，<em>和说真话时一模一样</em>。</p>
+    <p class="note">它会给你期刊名、年份、期号、页码，格式一丝不苟，读起来比真的还真。你唯一能做的是：<b>凡是能查的，都去查一次</b>。</p>
+
+    <div class="cite">
+      <p>「研究发现，结构化提示词能让输出质量提升 3.2 倍。」</p>
+      <div class="src">—— 《人工智能应用研究》2025 年第 2 期，第 47 页</div>
+      <div class="stamp">查无此文</div>
+    </div>
+
+    <p class="note" style="margin-top:26px">它不是在骗你。它是在<b>猜下一个最像的词</b>——而"像"和"真"是两件事。</p>
+  </section>
+
+  <!-- 03 -->
+  <section id="s3">
+    <div class="head"><b>03</b><span>第一章 · 先认识它</span><s></s></div>
+    <h2>它不记得<br>你没说的事</h2>
+    <p class="principle">你没粘贴进去的，<em>它一律不知道</em>。</p>
+    <p class="note">包括你昨天跟它聊过的、你脑子里想着的、你桌面上那篇文档。<b>它看不见你的屏幕，也看不见你的生活。</b></p>
+
+    <div class="list">
+      <div><b>它知道</b><span>这一次对话里，你打进去的每一个字。</span></div>
+      <div><b>它不知道</b><span>你的专业、你的习惯、你上次否掉的版本、你老板讨厌的词。</span></div>
+      <div><b>所以</b><span>用一句话把这些补上，它就立刻变聪明。这不是玄学，是<b>把上下文灌进去</b>。</span></div>
+    </div>
+  </section>
+
+  <!-- 04 -->
+  <section id="s4">
+    <div class="head"><b>04</b><span>第二章 · 四个动作</span><s></s></div>
+    <h2>动作一：说清谁看</h2>
+    <p class="principle">同一段话，<em>给谁看</em>，决定了它该怎么写。</p>
+    <p class="note">给导师、给客户、给同学、给自己备忘——这四种写法完全不同。你不说，它只能猜一个"中性"的。</p>
+
+    <div class="cmp">
+      <div class="bad">
+        <div class="tag">✕</div>
+        <q>帮我写一封请假邮件</q>
+        <div class="out"><b>它给你</b>一封四平八稳、谁都能用的模板信，读完你自己还得改半天。</div>
+      </div>
+      <div class="good">
+        <div class="tag">✓</div>
+        <q>帮我写一封请假邮件，收件人是导师，第一封，语气要客气但不卑微，理由说"家里有事"，不要细讲。</q>
+        <div class="out"><b>它给你</b>一封能直接发出去的。</div>
+      </div>
+    </div>
+
+    <div class="tpl">
+      <div class="t">可以直接抄</div>
+      <code>这件事的读者是【谁】，他们关心的是【什么】，语气要【…】。</code>
+      <button data-copy>复制</button>
+    </div>
+  </section>
+
+  <!-- 05 -->
+  <section id="s5">
+    <div class="head"><b>05</b><span>第二章 · 四个动作</span><s></s></div>
+    <h2>动作二：说清要什么</h2>
+    <p class="principle">形式、长度、结构——<em>三个都要说</em>。</p>
+    <p class="note">"总结一下"可以是一句话，也可以是一页纸。它默认选中间那个，往往不是你要的。</p>
+
+    <div class="cmp">
+      <div class="bad">
+        <div class="tag">✕</div>
+        <q>帮我总结一下这篇文章</q>
+        <div class="out"><b>它给你</b>八条要点，每条两行，结尾加一句客套话。</div>
+      </div>
+      <div class="good">
+        <div class="tag">✓</div>
+        <q>把这篇文章压成三句话，每句不超过 30 字，按重要性排序，不要开头结尾的客套。</q>
+        <div class="out"><b>它给你</b>恰好三行，你能直接贴进汇报里。</div>
+      </div>
+    </div>
+
+    <div class="tpl">
+      <div class="t">可以直接抄</div>
+      <code>给我【几个】版本，每个【多少字】，用【列表／段落／表格】的形式，不要客套话。</code>
+      <button data-copy>复制</button>
+    </div>
+  </section>
+
+  <!-- 06 -->
+  <section id="s6">
+    <div class="head"><b>06</b><span>第二章 · 四个动作</span><s></s></div>
+    <h2>动作三：给它材料</h2>
+    <p class="principle">不要描述材料，<em>直接把材料贴进来</em>。</p>
+    <p class="note">这是所有人最容易偷懒的一步，也是效果差别最大的一步。<b>你说"我有一篇关于 xx 的文章"，和直接把文章贴进去，是两件事。</b></p>
+
+    <div class="cmp">
+      <div class="bad">
+        <div class="tag">✕ 描述</div>
+        <q>我写了一篇关于校园咖啡店的调研，帮我改改。</q>
+        <div class="out"><b>它只能</b>凭空给你一段"像调研报告"的文字，跟你写的那篇没有关系。</div>
+      </div>
+      <div class="good">
+        <div class="tag">✓ 粘贴</div>
+        <q>下面是我写的调研原文，帮我改改。
+【粘贴全文】</q>
+        <div class="out"><b>它就能</b>在你自己的文字上改，保留你的数据和例子。</div>
+      </div>
+    </div>
+
+    <div class="tpl">
+      <div class="t">可以直接抄</div>
+      <code>原文在下面，你在我的原文上改，不要重写：
+【粘贴】
+参考风格是这样（或者：上次被打回的那版是这样）：
+【粘贴】</code>
+      <button data-copy>复制</button>
+    </div>
+  </section>
+
+  <!-- 07 -->
+  <section id="s7">
+    <div class="head"><b>07</b><span>第二章 · 四个动作</span><s></s></div>
+    <h2>动作四：说清别动什么</h2>
+    <p class="principle">不说边界，它会<em>顺手把你的东西改掉</em>。</p>
+    <p class="note">它默认"越多改越好"。你不划范围，它会删掉你的例子、改掉你的专业词、把短句拉成长句。</p>
+
+    <div class="cmp">
+      <div class="bad">
+        <div class="tag">✕</div>
+        <q>帮我改得更专业一点</q>
+        <div class="out"><b>它给你</b>一堆"综合来看""具有重要意义"，你的例子被删了。</div>
+      </div>
+      <div class="good">
+        <div class="tag">✓</div>
+        <q>只改语气，数据和例子一个字不许动，专业术语保留，句子别拉长。</q>
+        <div class="out"><b>它给你</b>换了语气的原文，内容还是你的。</div>
+      </div>
+    </div>
+
+    <div class="tpl">
+      <div class="t">可以直接抄</div>
+      <code>不许改：原文的意思、数据、例子、专业术语。
+只改：【语序／语气／错别字／长度】。</code>
+      <button data-copy>复制</button>
+    </div>
+  </section>
+
+  <!-- 08 -->
+  <section id="s8">
+    <div class="head"><b>08</b><span>第三章 · 四个习惯</span><s></s></div>
+    <h2>习惯一：先让它问</h2>
+    <p class="principle">它不知道的，<em>让它先问你</em>，别让它猜。</p>
+    <p class="note">这一句话的价值极高。它默认会自己补全缺失的信息，而补出来的往往是错的——<b>让它问，就是把这些错误挡在前面</b>。</p>
+
+    <div class="tpl">
+      <div class="t">可以直接抄（放在任何提问的最后）</div>
+      <code>有不清楚的地方先问我，不要自己假设。问完再动手。</code>
+      <button data-copy>复制</button>
+    </div>
+
+    <div class="steps">
+      <div><b>它问</b><p>「这段文字是给谁看的？需要保留原来的结构吗？大概要多长？」</p></div>
+      <div><b>你答</b><p>三句话补完，比你自己写六十字还快。</p></div>
+    </div>
+  </section>
+
+  <!-- 09 -->
+  <section id="s9">
+    <div class="head"><b>09</b><span>第三章 · 四个习惯</span><s></s></div>
+    <h2>习惯二：分两步走</h2>
+    <p class="principle">先要大纲，<em>确认了再要正文</em>。</p>
+    <p class="note">一步到位最容易返工：它写得越长，方向错了就越难改。<b>先花一分钟对方向，再花十分钟写内容。</b></p>
+
+    <div class="steps">
+      <div><b>第一步</b><p>「先给我一个提纲，<em>五条以内</em>，每条约十个字。先不要写正文。」</p></div>
+      <div><b>你调整</b><p>删一条、加一条、换顺序——这时候改成本最低。</p></div>
+      <div><b>第二步</b><p>「按这个提纲展开，<em>每条写 100 字左右</em>，用我原文里的例子。」</p></div>
+    </div>
+  </section>
+
+  <!-- 10 -->
+  <section id="s10">
+    <div class="head"><b>10</b><span>第三章 · 四个习惯</span><s></s></div>
+    <h2>习惯三：要依据</h2>
+    <p class="principle">点不开的来源，<em>就当它没说过</em>。</p>
+    <p class="note">只要涉及事实，就加一句"依据是什么"。它给你的来源，你要能真的打开、真的看到那句话。</p>
+
+    <div class="cmp">
+      <div class="bad">
+        <div class="tag">✕</div>
+        <q>这个说法有依据吗？</q>
+        <div class="out"><b>它给你</b>「根据相关研究……」——没有出处，等于没有。</div>
+      </div>
+      <div class="good">
+        <div class="tag">✓</div>
+        <q>这条结论的依据是什么？给我能点开的链接，或者告诉我具体是哪本书的哪一页。找不到就说找不到。</q>
+        <div class="out"><b>它给你</b>要么一个能验证的出处，要么老老实实承认不确定。</div>
+      </div>
+    </div>
+
+    <div class="tpl">
+      <div class="t">可以直接抄</div>
+      <code>把你不确定的地方标出来，写"这里我不确定"。不要用模糊的说法糊过去。</code>
+      <button data-copy>复制</button>
+    </div>
+  </section>
+
+
+  <!-- 11 指哪改哪 -->
+  <section id="s11">
+    <div class="head"><b>11</b><span>第三章 · 四个习惯</span><s></s></div>
+    <h2>不满意怎么办：<br>指哪改哪</h2>
+    <p class="principle">「再改改」是最没用的一句话——<em>它不知道你不满意哪一句</em>。</p>
+    <p class="note">它只能整段重写一遍，你满意的那些地方也一起被改掉了。要改就<b>指到具体的句子和具体的词</b>。</p>
+
+    <div class="cmp">
+      <div class="bad">
+        <div class="tag">✕</div>
+        <q>还是不太行，再改改。</q>
+        <div class="out"><b>它只能</b>整段重写，越改越远。</div>
+      </div>
+      <div class="good">
+        <div class="tag">✓</div>
+        <q>第二段太长，拆成两句；「具有重要意义」删掉；结尾加一句具体建议。其他不要动。</q>
+        <div class="out"><b>它就能</b>只动你指的那两处，其余原样保留。</div>
+      </div>
+    </div>
+
+    <div class="tpl">
+      <div class="t">可以直接抄</div>
+      <code>第【几】段的【哪里不对】，改成【什么样】，其他地方不要动。</code>
+      <button data-copy>复制</button>
+    </div>
+    <p class="note" style="color:#8b8b93">一次只说一到两处。说太多，它又会重写整段。</p>
+  </section>
+
+  <!-- 12 数字与引用 -->
+  <section id="s12">
+    <div class="head"><b>12</b><span>第四章 · 红线</span><s></s></div>
+    <h2>红线一：数字、法条、引用</h2>
+    <p class="principle">这三类东西，<em>它编得最像</em>。</p>
+    <p class="note">因为它们的格式极其规整，模型很容易生成"格式正确、内容虚构"的句子。而且它们恰好是最需要准确的。</p>
+
+    <div class="list">
+      <div><b>数字</b><span>比例、金额、年份、排名——<i>全部自己查一遍</i>。它给的数经常差一位或者张冠李戴。</span></div>
+      <div><b>法条</b><span>第几条、什么规定——<i>去官方原文核对</i>。它会把不同法律的内容混在一起。</span></div>
+      <div><b>引用</b><span>作者、期刊、页码——<i>能点开才算数</i>。这是最容易"查无此文"的一类。</span></div>
+    </div>
+  </section>
+
+  <!-- 12 -->
+  <section id="s13">
+    <div class="head"><b>13</b><span>第四章 · 红线</span><s></s></div>
+    <h2>红线二：隐私不进去</h2>
+    <p class="principle">凡是<em>不该出现在公告栏上的</em>，都别粘。</p>
+    <p class="note">你粘贴进去的内容，可能被用于改进模型，也可能出现在你不希望它出现的地方。判断标准很简单：<b>这段话如果贴在公告栏上，你会不会难受。</b></p>
+
+    <div class="list">
+      <div><b>别粘</b><span>身份证号、住址、电话、银行卡、密码。</span></div>
+      <div><b>别粘</b><span>别人的聊天记录、照片、体检报告——<i>你没有替别人同意的权利</i>。</span></div>
+      <div><b>别粘</b><span>公司内部文件、未公开的数据、合同原文。</span></div>
+      <div><b>要改</b><span>确实需要它处理时，<i>先换成假名和假数字</i>，结构留住就行。</span></div>
+    </div>
+  </section>
+
+  <div id="end">
+    <div class="last">十三节看完了。真正要记住的只有一句：<br><em>你说清楚多少，它就能帮你多少。</em></div>
+  </div>
+</main>
+
+<script>
+(function(){
+  // 复制
+  document.querySelectorAll("[data-copy]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      const code = btn.parentElement.querySelector("code");
+      const text = code ? code.textContent : "";
+      const done = function(){
+        btn.textContent = "已复制";
+        btn.classList.add("done");
+        setTimeout(function(){ btn.textContent = "复制"; btn.classList.remove("done"); }, 1600);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(function(){ fallback(text, done); });
+      } else {
+        fallback(text, done);
+      }
+    });
+  });
+  function fallback(text, done){
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } catch(e){}
+    document.body.removeChild(ta);
+    done();
+  }
+
+  // 进度
+  const prog = document.getElementById("prog");
+  function onScroll(){
+    const h = document.documentElement.scrollHeight - innerHeight;
+    prog.style.width = (h > 0 ? (scrollY / h) * 100 : 0) + "%";
+  }
+  addEventListener("scroll", onScroll, {passive:true});
+  onScroll();
+
+  // 目录高亮
+  const links = [...document.querySelectorAll("#nav a")];
+  const secs = links.map(a => document.querySelector(a.getAttribute("href")));
+  const io = new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      if (!e.isIntersecting) return;
+      const i = secs.indexOf(e.target);
+      links.forEach(function(a,k){ a.classList.toggle("on", k === i); });
+    });
+  }, {rootMargin:"-45% 0px -45% 0px"});
+  secs.forEach(function(s){ if (s) io.observe(s); });
+})();
+</script>
+</body>
+</html>
